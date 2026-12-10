@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>NxN Systolic Array Processor</title>
+
+    <style>
+        body {
+            font-family: Arial;
+            background: #eef2f7;
+            text-align: center;
+            padding: 30px;
+        }
+
+        .container {
+            background: white;
+            max-width: 900px;
+            margin: auto;
+            padding: 25px;
+            border-radius: 12px;
+        }
+
+        .matrices {
+            display: flex;
+            justify-content: center;
+            gap: 40px;
+            flex-wrap: wrap;
+        }
+
+        input {
+            width: 60px;
+            padding: 10px;
+            margin: 5px;
+            text-align: center;
+            font-size: 18px;
+        }
+
+        select {
+            padding: 8px;
+            font-size: 16px;
+        }
+
+        button {
+            margin-top: 25px;
+            padding: 12px 35px;
+            background: #1769aa;
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+
+        .results {
+            margin-top: 25px;
+            padding: 15px;
+            background: #e4f5e9;
+            border-radius: 10px;
+        }
+
+        pre {
+            white-space: pre-wrap;
+            font-size: 17px;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>NxN Systolic Array Processor</h1>
+
+    <p>Choose the size and enter the matrix values (-128 to 127)</p>
+
+    <form action="/calculate" method="POST">
+
+        <p>Matrix size:
+            <select id="size" name="n" onchange="build()">
+                <option value="2">2 x 2</option>
+                <option value="4">4 x 4</option>
+                <option value="6">6 x 6</option>
+                <option value="8">8 x 8</option>
+            </select>
+        </p>
+
+        <div class="matrices">
+            <div>
+                <h2>Matrix A</h2>
+                <div id="gridA"></div>
+            </div>
+            <div>
+                <h2>Matrix B</h2>
+                <div id="gridB"></div>
+            </div>
+        </div>
+
+        <button type="submit">Run Verilog Simulation</button>
+
+    </form>
+
+    <script>
+        var saved = {{ saved|tojson }};
+        var currentN = {{ n }};
+
+        function makeGrid(id, prefix, n, data, def) {
+            var g = document.getElementById(id);
+            g.innerHTML = "";
+            for (var i = 0; i < n; i++) {
+                for (var j = 0; j < n; j++) {
+                    var inp = document.createElement("input");
+                    inp.type = "number";
+                    inp.name = prefix + "_" + i + "_" + j;
+                    inp.min = -128;
+                    inp.max = 127;
+                    inp.required = true;
+                    inp.value = data ? data[i][j] : def(i, j);
+                    if (n > 4) { inp.style.width = "45px"; inp.style.padding = "6px"; }
+                    g.appendChild(inp);
+                }
+                g.appendChild(document.createElement("br"));
+            }
+        }
+
+        function build() {
+            var n = parseInt(document.getElementById("size").value);
+            var use = saved && n === currentN;
+            makeGrid("gridA", "a", n, use ? saved.A : null,
+                     function (i, j) { return (i * n + j) % 9 + 1; });
+            makeGrid("gridB", "b", n, use ? saved.B : null,
+                     function (i, j) { return (i + j) % 9 + 1; });
+        }
+
+        document.getElementById("size").value = currentN;
+        build();
+    </script>
+
+    {% if simulation %}
+
+    <div class="results">
+
+        <h2>Simulation Results</h2>
+
+        {% if simulation.error %}
+            <pre>{{ simulation.error }}</pre>
+        {% else %}
+            <pre>{{ simulation.output }}</pre>
+        {% endif %}
+
+    </div>
+
+    {% endif %}
+
+</div>
+
+</body>
+</html>
