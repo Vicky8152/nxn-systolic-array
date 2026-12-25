@@ -1,118 +1,99 @@
 <!DOCTYPE html>
 <html>
 <head>
-    <title>NxN Systolic Array Processor</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Matrix Processor</title>
 
     <style>
-        body {
-            font-family: Arial;
-            background: #eef2f7;
-            text-align: center;
-            padding: 30px;
-        }
-
-        .container {
-            background: white;
-            max-width: 900px;
-            margin: auto;
-            padding: 25px;
-            border-radius: 12px;
-        }
-
-        .matrices {
-            display: flex;
-            justify-content: center;
-            gap: 40px;
-            flex-wrap: wrap;
-        }
-
-        input {
-            width: 60px;
-            padding: 10px;
-            margin: 5px;
-            text-align: center;
-            font-size: 18px;
-        }
-
-        select {
-            padding: 8px;
-            font-size: 16px;
-        }
-
-        button {
-            margin-top: 25px;
-            padding: 12px 35px;
-            background: #1769aa;
-            color: white;
-            border: none;
-            cursor: pointer;
-        }
-
-        .results {
-            margin-top: 25px;
-            padding: 15px;
-            background: #e4f5e9;
-            border-radius: 10px;
-        }
-
-        pre {
-            white-space: pre-wrap;
-            font-size: 17px;
-        }
+        body { font-family: Arial; background: #eef2f7; text-align: center; padding: 15px; }
+        .container { background: white; max-width: 900px; margin: auto; padding: 20px; border-radius: 12px; }
+        .matrices { display: flex; justify-content: center; gap: 30px; flex-wrap: wrap; }
+        .grid { overflow-x: auto; max-width: 100%; }
+        input[type=number] { width: 60px; padding: 8px; margin: 3px; text-align: center; font-size: 16px; }
+        select { padding: 6px; font-size: 16px; }
+        button { margin-top: 20px; padding: 12px 35px; background: #1769aa; color: white;
+                 border: none; cursor: pointer; font-size: 16px; }
+        .results { margin-top: 25px; padding: 15px; background: #e4f5e9; border-radius: 10px; overflow-x: auto; }
+        table { margin: auto; border-collapse: collapse; }
+        td { border: 1px solid #888; padding: 8px 12px; font-size: 17px; }
+        .hint { color: #555; font-size: 14px; }
+        pre { white-space: pre-wrap; font-size: 16px; }
     </style>
 </head>
 
 <body>
-
 <div class="container">
 
-    <h1>NxN Systolic Array Processor</h1>
-
-    <p>Choose the size and enter the matrix values (-128 to 127)</p>
+    <h1>Matrix Processor</h1>
 
     <form action="/calculate" method="POST">
 
-        <p>Matrix size:
-            <select id="size" name="n" onchange="build()">
-                <option value="2">2 x 2</option>
-                <option value="4">4 x 4</option>
-                <option value="6">6 x 6</option>
-                <option value="8">8 x 8</option>
+        <p>Operation:
+            <select id="op" name="op" onchange="build()">
+                <option value="0">A × B (systolic array)</option>
+                <option value="1">A + B</option>
+                <option value="2">A − B</option>
+                <option value="3">k × A (scalar)</option>
+                <option value="4">Transpose of A</option>
+                <option value="5">Determinant of A</option>
+                <option value="6">Inverse of A</option>
             </select>
         </p>
+
+        <p id="kbox">k: <input type="number" id="k" name="k" value="2" min="-9999" max="9999"></p>
+        <p class="hint" id="hint"></p>
 
         <div class="matrices">
             <div>
                 <h2>Matrix A</h2>
-                <div id="gridA"></div>
+                <p>Rows <select id="ra" name="ra" onchange="build()"></select>
+                   Cols <select id="ca" name="ca" onchange="build()"></select></p>
+                <div class="grid" id="gridA"></div>
             </div>
-            <div>
+
+            <div id="boxB">
                 <h2>Matrix B</h2>
-                <div id="gridB"></div>
+                <p>Rows <select id="rb" name="rb" onchange="build()"></select>
+                   Cols <select id="cb" name="cb" onchange="build()"></select></p>
+                <div class="grid" id="gridB"></div>
             </div>
         </div>
 
-        <button type="submit">Run Verilog Simulation</button>
-
+        <button type="submit">Run</button>
     </form>
 
     <script>
         var saved = {{ saved|tojson }};
-        var currentN = {{ n }};
+        var store = {};
+        var MAXD = 8;
+        var HINTS = [
+            "A is m×n and B is n×p. B's rows always follow A's columns. Result is m×p.",
+            "A and B must be the same size.",
+            "A and B must be the same size.",
+            "Every element of A is multiplied by k.",
+            "The result has A's columns as rows.",
+            "A must be square.",
+            "A must be square. Answers are exact fractions."
+        ];
 
-        function makeGrid(id, prefix, n, data, def) {
+        function fill(id, val) {
+            var s = document.getElementById(id);
+            for (var d = 1; d <= MAXD; d++) s.add(new Option(d, d));
+            s.value = val;
+        }
+
+        function grid(id, p, r, c, def) {
             var g = document.getElementById(id);
+            g.querySelectorAll("input").forEach(function (x) { store[x.name] = x.value; });
             g.innerHTML = "";
-            for (var i = 0; i < n; i++) {
-                for (var j = 0; j < n; j++) {
+            for (var i = 0; i < r; i++) {
+                for (var j = 0; j < c; j++) {
                     var inp = document.createElement("input");
                     inp.type = "number";
-                    inp.name = prefix + "_" + i + "_" + j;
-                    inp.min = -128;
-                    inp.max = 127;
-                    inp.required = true;
-                    inp.value = data ? data[i][j] : def(i, j);
-                    if (n > 4) { inp.style.width = "45px"; inp.style.padding = "6px"; }
+                    inp.name = p + "_" + i + "_" + j;
+                    inp.min = -9999; inp.max = 9999; inp.required = true;
+                    inp.value = (inp.name in store) ? store[inp.name] : def(i, j);
+                    if (c > 4) inp.style.width = "50px";
                     g.appendChild(inp);
                 }
                 g.appendChild(document.createElement("br"));
@@ -120,35 +101,62 @@
         }
 
         function build() {
-            var n = parseInt(document.getElementById("size").value);
-            var use = saved && n === currentN;
-            makeGrid("gridA", "a", n, use ? saved.A : null,
-                     function (i, j) { return (i * n + j) % 9 + 1; });
-            makeGrid("gridB", "b", n, use ? saved.B : null,
-                     function (i, j) { return (i + j) % 9 + 1; });
+            var op = parseInt(document.getElementById("op").value);
+            var ra = document.getElementById("ra"), ca = document.getElementById("ca");
+            var rb = document.getElementById("rb"), cb = document.getElementById("cb");
+
+            if (op == 0) rb.value = ca.value;
+            if (op == 1 || op == 2) { rb.value = ra.value; cb.value = ca.value; }
+            if (op >= 5) ca.value = ra.value;
+
+            document.getElementById("boxB").style.display = (op <= 2) ? "" : "none";
+            document.getElementById("kbox").style.display = (op == 3) ? "" : "none";
+            document.getElementById("hint").textContent = HINTS[op];
+
+            grid("gridA", "a", +ra.value, +ca.value,
+                 function (i, j) { return i == j ? 2 : 1; });
+            grid("gridB", "b", +rb.value, +cb.value,
+                 function (i, j) { return (i + j) % 9 + 1; });
         }
 
-        document.getElementById("size").value = currentN;
+        fill("ra", saved ? saved.ra : 2);
+        fill("ca", saved ? saved.ca : 2);
+        fill("rb", saved ? saved.rb : 2);
+        fill("cb", saved ? saved.cb : 2);
+
+        if (saved) {
+            document.getElementById("op").value = saved.op;
+            document.getElementById("k").value = saved.k;
+            for (var i = 0; i < saved.A.length; i++)
+                for (var j = 0; j < saved.A[i].length; j++) store["a_" + i + "_" + j] = saved.A[i][j];
+            for (var i = 0; i < saved.B.length; i++)
+                for (var j = 0; j < saved.B[i].length; j++) store["b_" + i + "_" + j] = saved.B[i][j];
+        }
         build();
     </script>
 
     {% if simulation %}
-
     <div class="results">
-
-        <h2>Simulation Results</h2>
+        <h2>Result</h2>
 
         {% if simulation.error %}
             <pre>{{ simulation.error }}</pre>
         {% else %}
-            <pre>{{ simulation.output }}</pre>
+            {% if simulation.info %}<p class="hint">{{ simulation.info }}</p>{% endif %}
+
+            {% if simulation.matrix %}
+                <table>
+                {% for row in simulation.matrix %}
+                    <tr>{% for v in row %}<td>{{ v }}</td>{% endfor %}</tr>
+                {% endfor %}
+                </table>
+            {% else %}
+                <p style="font-size:24px">{{ simulation.value }}</p>
+            {% endif %}
         {% endif %}
-
     </div>
-
     {% endif %}
 
 </div>
-
 </body>
 </html>
