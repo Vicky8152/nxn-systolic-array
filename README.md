@@ -3,7 +3,7 @@
 Enter two matrices on a web page and watch a Verilog systolic array multiply them. Python (Flask) sends your inputs to an Icarus Verilog simulation and shows the result.
 
 <!-- Add a screenshot or GIF here: ![Web page](docs/demo.gif) -->
-<!-- Add your live demo link here, if deployed -->
+**Live demo:** https://nxn-systolic-array.onrender.com (first load may take a minute)
 
 ## Highlights
 
@@ -58,7 +58,7 @@ docker build -t systolic-array .
 docker run -p 10000:10000 systolic-array
 ```
 
-Open http://localhost:10000
+Then open `http://localhost:10000` on the same computer.
 
 Without Docker, install [Icarus Verilog](https://steveicarus.github.io/iverilog/), then run:
 
@@ -67,7 +67,7 @@ pip install -r requirements.txt
 python app.py
 ```
 
-Open http://127.0.0.1:5000
+Then open `http://127.0.0.1:5000` on the same computer.
 
 ## Test it
 
